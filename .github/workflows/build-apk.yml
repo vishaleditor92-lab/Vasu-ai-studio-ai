@@ -55,16 +55,20 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
-
       - name: Build Debug APK
         shell: bash
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace --info
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
           else
-            gradle assembleDebug --no-daemon --stacktrace --info
+            gradle :app:assembleDebug --no-daemon --stacktrace
           fi
+
+          echo "Checking project files..."
+          ls -la
+          find . -maxdepth 3 -name "build.gradle*"
+          find . -maxdepth 3 -name "settings.gradle*"
 
       - name: Verify APK output
         shell: bash
