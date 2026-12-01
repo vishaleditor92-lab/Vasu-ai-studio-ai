@@ -32,10 +32,10 @@ jobs:
             yes | sdkmanager --licenses >/dev/null || true
           fi
 
-      - name: Set up Gradle
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 9.3.1
+          gradle-version: '9.3.1'
 
       - name: Prepare debug signing keystore
         shell: bash
@@ -56,14 +56,7 @@ jobs:
             fi
           fi
       - name: Build Debug APK
-        shell: bash
-        run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --stacktrace
-          fi
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
           echo "Checking project files..."
           ls -la
