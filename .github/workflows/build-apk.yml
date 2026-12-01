@@ -61,9 +61,9 @@ jobs:
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew assembleDebug --no-daemon --stacktrace --info
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle assembleDebug --no-daemon --stacktrace --info
           fi
 
       - name: Verify APK output
