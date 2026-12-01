@@ -1,0 +1,297 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated creator profile, studio settings, and server-protected account status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional creator email address (owner or authorized admin only)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional Google profile avatar URL."
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "enum": ["Hinglish", "Hindi", "English"],
+          "description": "Default language for AI content generation."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["dark", "amoled", "system"],
+          "description": "Preferred creator studio theme."
+        },
+        "aiModel": {
+          "type": "string",
+          "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
+          "description": "Selected Gemini model via Firebase AI Logic."
+        },
+        "creativityLevel": {
+          "type": "string",
+          "enum": ["balanced", "creative", "focused"],
+          "description": "AI temperature preset."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "restricted"],
+          "description": "Admin-managed account access status (regular users cannot modify)."
+        },
+        "restrictedReason": {
+          "type": "string",
+          "description": "Optional admin reason when an account is restricted."
+        },
+        "totalGenerations": {
+          "type": "integer",
+          "description": "Aggregate count of AI generations performed by this user."
+        },
+        "aiCredits": {
+          "type": "integer",
+          "description": "Remaining AI generation credits (owners can only spend 1 per generation; admins can grant/adjust)."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent session or generation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "defaultLanguage",
+        "themeMode",
+        "aiModel",
+        "creativityLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedProject": {
+      "title": "SavedProject",
+      "description": "An AI-generated creator project saved by the user (strictly owner-isolated).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Project title." },
+        "toolType": {
+          "type": "string",
+          "enum": [
+            "story",
+            "voice_script",
+            "video_prompt",
+            "image_prompt",
+            "youtube_seo",
+            "thumbnail",
+            "instagram_reels",
+            "gaming_studio",
+            "car_studio",
+            "viral_ideas",
+            "full_video_pack",
+            "ai_3d_video_studio"
+          ],
+          "description": "Identifier of the AI studio tool used to create this project."
+        },
+        "category": { "type": "string", "description": "Creator niche or tool category." },
+        "language": { "type": "string", "enum": ["Hinglish", "Hindi", "English"] },
+        "platform": { "type": "string", "description": "Target platform." },
+        "topic": { "type": "string", "description": "Original prompt topic." },
+        "summary": { "type": "string", "description": "Short preview snippet." },
+        "sections": { "type": "array", "description": "Ordered list of {heading, body} maps." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "toolType", "category", "language",
+        "platform", "topic", "summary", "sections", "createdAt", "updatedAt"
+      ]
+    },
+    "Saved3DCharacter": {
+      "title": "Saved3DCharacter",
+      "description": "Reusable 3D character sheet saved by the creator (strictly owner-isolated).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "appearance": { "type": "string" },
+        "clothing": { "type": "string" },
+        "personality": { "type": "string" },
+        "voiceDescription": { "type": "string" },
+        "consistencyPrompt": { "type": "string" },
+        "imagePrompt": { "type": "string" },
+        "styleMode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "name", "appearance", "clothing", "personality",
+        "voiceDescription", "consistencyPrompt", "imagePrompt",
+        "styleMode", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-protected registry of authorized admin UIDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authorized admin Firebase Auth UID." },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "grantedBy", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global admin-controlled application configuration, maintenance mode, tool toggles, and AI limits.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "appStatusLabel": { "type": "string", "enum": ["Operational", "Degraded", "Maintenance"] },
+        "dailyGenerationLimit": { "type": "integer" },
+        "maxScenesPerRequest": { "type": "integer" },
+        "defaultModel": { "type": "string", "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite"] },
+        "allowFastModelFallback": { "type": "boolean" },
+        "supportedModels": { "type": "array" },
+        "disabledTools": { "type": "array" },
+        "video3DMaxDurationSec": { "type": "integer" },
+        "video3DAllowedRatios": { "type": "array" },
+        "video3DProviderConnected": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "maintenanceMode", "maintenanceMessage", "appStatusLabel",
+        "dailyGenerationLimit", "maxScenesPerRequest", "defaultModel",
+        "allowFastModelFallback", "supportedModels", "disabledTools",
+        "video3DMaxDurationSec", "video3DAllowedRatios", "video3DProviderConnected",
+        "updatedBy", "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin-managed announcements shown on the home dashboard when active.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["info", "promo", "warning"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "severity", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DailyAnalytics": {
+      "title": "DailyAnalytics",
+      "description": "Aggregate daily AI generation, failure, and per-tool usage statistics.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD UTC date key." },
+        "totalGenerations": { "type": "integer" },
+        "failedGenerations": { "type": "integer" },
+        "video3DRequests": { "type": "integer" },
+        "video3DFailures": { "type": "integer" },
+        "toolCounts": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "totalGenerations", "failedGenerations", "video3DRequests", "video3DFailures", "updatedAt"]
+    },
+    "Video3DJob": {
+      "title": "Video3DJob",
+      "description": "AI 3D Video Studio request tracking record for admin monitoring and queued job cancellation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workflowType": { "type": "string", "enum": ["text_to_3d", "image_to_3d", "character_sheet"] },
+        "styleMode": { "type": "string" },
+        "aspectRatio": { "type": "string" },
+        "duration": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "status": { "type": "string", "enum": ["queued", "completed", "failed", "cancelled"] },
+        "executionMode": { "type": "string", "enum": ["prompt_only", "external_api"] },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "workflowType", "styleMode", "aspectRatio", "duration",
+        "modelUsed", "status", "executionMode", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable admin operational audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "target", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user studio profile, preferences, and admin-managed account status."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/SavedProject" },
+      "description": "User-owned saved AI content projects (strictly private to owner)."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/Saved3DCharacter" },
+      "description": "User-owned reusable 3D character sheets (strictly private to owner)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-protected registry of authorized admin accounts."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global application configuration document (/app_config/global)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin-managed home screen announcements."
+    },
+    "/analytics_daily/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyAnalytics" },
+      "description": "Daily aggregate AI generation and tool usage counters."
+    },
+    "/video_3d_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Video3DJob" },
+      "description": "AI 3D Video Studio request log and queued job status."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable admin action audit trail."
+    }
+  }
+}

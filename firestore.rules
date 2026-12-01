@@ -1,0 +1,486 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Server-enforced Admin Authorization:
+    // 1) Initial bootstrap app owner verified via Firebase Auth Google JWT email_verified == true
+    // 2) Any additional admin UID explicitly stored in the server-protected /admins/{uid} collection
+    // Regular users can NEVER write to /admins or self-assign admin privileges.
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'vishaleditor92@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['Hinglish', 'Hindi', 'English'];
+    }
+
+    function isValidToolType(tool) {
+      return tool is string && tool in [
+        'story',
+        'voice_script',
+        'video_prompt',
+        'image_prompt',
+        'youtube_seo',
+        'thumbnail',
+        'instagram_reels',
+        'gaming_studio',
+        'car_studio',
+        'viral_ideas',
+        'full_video_pack',
+        'ai_3d_video_studio'
+      ];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidLanguage(data.defaultLanguage) &&
+        data.themeMode is string && data.themeMode in ['dark', 'amoled', 'system'] &&
+        data.aiModel is string && data.aiModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
+        data.creativityLevel is string && data.creativityLevel in ['balanced', 'creative', 'focused'] &&
+        (!('accountStatus' in data) || (data.accountStatus is string && data.accountStatus in ['active', 'restricted'])) &&
+        (!('restrictedReason' in data) || data.restrictedReason == null || (data.restrictedReason is string && data.restrictedReason.size() <= 200)) &&
+        (!('totalGenerations' in data) || (data.totalGenerations is int && data.totalGenerations >= 0 && data.totalGenerations <= 1000000)) &&
+        (!('aiCredits' in data) || (data.aiCredits is int && data.aiCredits >= 0 && data.aiCredits <= 100000)) &&
+        (!('lastActiveAt' in data) || data.lastActiveAt == null || (data.lastActiveAt is timestamp && data.lastActiveAt <= request.time));
+    }
+
+    function isValidProject(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isValidToolType(data.toolType) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        isValidLanguage(data.language) &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+        data.topic is string && data.topic.size() <= 300 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.sections is list && data.sections.size() >= 1 && data.sections.size() <= 30 &&
+        data.sections[0] is map;
+    }
+
+    function isValid3DCharacter(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.appearance is string && data.appearance.size() >= 1 && data.appearance.size() <= 1200 &&
+        data.clothing is string && data.clothing.size() >= 1 && data.clothing.size() <= 1000 &&
+        data.personality is string && data.personality.size() >= 1 && data.personality.size() <= 1000 &&
+        data.voiceDescription is string && data.voiceDescription.size() >= 1 && data.voiceDescription.size() <= 800 &&
+        data.consistencyPrompt is string && data.consistencyPrompt.size() >= 1 && data.consistencyPrompt.size() <= 2000 &&
+        data.imagePrompt is string && data.imagePrompt.size() >= 1 && data.imagePrompt.size() <= 2000 &&
+        data.styleMode is string && data.styleMode.size() >= 1 && data.styleMode.size() <= 80;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.userId is string && data.userId == adminUid && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.role is string && data.role in ['super_admin', 'admin'] &&
+        data.grantedBy is string && data.grantedBy == request.auth.uid && data.grantedBy.size() <= 128;
+    }
+
+    function isValidAppConfig(data) {
+      return data.maintenanceMode is bool &&
+        data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300 &&
+        data.appStatusLabel is string && data.appStatusLabel in ['Operational', 'Degraded', 'Maintenance'] &&
+        data.dailyGenerationLimit is int && data.dailyGenerationLimit >= 1 && data.dailyGenerationLimit <= 1000 &&
+        data.maxScenesPerRequest is int && data.maxScenesPerRequest >= 1 && data.maxScenesPerRequest <= 12 &&
+        data.defaultModel is string && data.defaultModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
+        data.allowFastModelFallback is bool &&
+        data.supportedModels is list && data.supportedModels.size() >= 1 && data.supportedModels.size() <= 5 &&
+        data.supportedModels[0] is string &&
+        data.disabledTools is list && data.disabledTools.size() <= 20 &&
+        (data.disabledTools.size() == 0 || data.disabledTools[0] is string) &&
+        data.video3DMaxDurationSec is int && data.video3DMaxDurationSec >= 5 && data.video3DMaxDurationSec <= 120 &&
+        data.video3DAllowedRatios is list && data.video3DAllowedRatios.size() >= 1 && data.video3DAllowedRatios.size() <= 5 &&
+        data.video3DAllowedRatios[0] is string &&
+        data.video3DProviderConnected is bool &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        data.severity is string && data.severity in ['info', 'promo', 'warning'] &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidDailyAnalytics(data, dateKey) {
+      return data.dateKey is string && data.dateKey == dateKey &&
+        data.totalGenerations is int && data.totalGenerations >= 0 && data.totalGenerations <= 10000000 &&
+        data.failedGenerations is int && data.failedGenerations >= 0 && data.failedGenerations <= 10000000 &&
+        data.video3DRequests is int && data.video3DRequests >= 0 && data.video3DRequests <= 10000000 &&
+        data.video3DFailures is int && data.video3DFailures >= 0 && data.video3DFailures <= 10000000 &&
+        (!('toolCounts' in data) || data.toolCounts is map);
+    }
+
+    function isValidVideo3DJob(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.workflowType is string && data.workflowType in ['text_to_3d', 'image_to_3d', 'character_sheet'] &&
+        data.styleMode is string && data.styleMode.size() >= 1 && data.styleMode.size() <= 80 &&
+        data.aspectRatio is string && data.aspectRatio in ['9:16', '16:9', '1:1'] &&
+        data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 30 &&
+        data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 60 &&
+        data.status is string && data.status in ['queued', 'completed', 'failed', 'cancelled'] &&
+        data.executionMode is string && data.executionMode in ['prompt_only', 'external_api'] &&
+        (!('errorMessage' in data) || data.errorMessage == null || (data.errorMessage is string && data.errorMessage.size() <= 300));
+    }
+
+    function isValidAuditLog(data) {
+      return data.adminUid is string && data.adminUid == request.auth.uid && data.adminUid.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 160 &&
+        data.details is string && data.details.size() <= 400;
+    }
+
+    // 1. User Profiles & Studio Preferences
+    // Owner can read/update own preferences; authorized Admin can list/read profiles and manage accountStatus ONLY.
+    // Private user content (/projects and /characters) remains STRICTLY owner-only.
+    match /users/{userId} {
+      allow list: if isAdmin();
+
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'defaultLanguage', 'themeMode',
+          'aiModel', 'creativityLevel', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'defaultLanguage',
+          'themeMode', 'aiModel', 'creativityLevel', 'accountStatus',
+          'totalGenerations', 'aiCredits', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('accountStatus' in incoming()) || incoming().accountStatus == 'active') &&
+        (!('totalGenerations' in incoming()) || incoming().totalGenerations == 0) &&
+        (!('aiCredits' in incoming()) || incoming().aiCredits == 50) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          // Tier 1 (Owner): Update own studio preferences & spend at most 1 credit per generation; CANNOT self-grant credits or alter accountStatus
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'email', 'photoUrl', 'defaultLanguage',
+              'themeMode', 'aiModel', 'creativityLevel', 'lastActiveAt',
+              'totalGenerations', 'aiCredits', 'updatedAt'
+            ]) &&
+            (!('totalGenerations' in incoming()) || !('totalGenerations' in existing()) ||
+              (incoming().totalGenerations >= existing().totalGenerations && incoming().totalGenerations <= existing().totalGenerations + 1)) &&
+            (!('aiCredits' in incoming()) ||
+              (('aiCredits' in existing()) && incoming().aiCredits <= existing().aiCredits && incoming().aiCredits >= existing().aiCredits - 1) ||
+              (!('aiCredits' in existing()) && incoming().aiCredits == 49))
+          ) ||
+          // Tier 2 (Authorized Admin): Restrict/restore account access and manage user AI credits ONLY
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountStatus', 'restrictedReason', 'aiCredits', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Saved Projects subcollection (strictly private to owner — never exposed to admins)
+      match /projects/{projectId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'toolType', 'category', 'language',
+            'platform', 'topic', 'summary', 'sections', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'toolType', 'category', 'language',
+            'platform', 'topic', 'summary', 'sections', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidProject(incoming()) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          request.auth.uid == userId &&
+          isValidProject(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().toolType == existing().toolType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'summary', 'sections', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          request.auth.uid == userId;
+      }
+
+      // Reusable 3D Character Sheets subcollection (strictly private to owner — never exposed to admins)
+      match /characters/{characterId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(characterId) &&
+          request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(characterId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'appearance', 'clothing', 'personality',
+            'voiceDescription', 'consistencyPrompt', 'imagePrompt',
+            'styleMode', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'appearance', 'clothing', 'personality',
+            'voiceDescription', 'consistencyPrompt', 'imagePrompt',
+            'styleMode', 'createdAt', 'updatedAt'
+          ]) &&
+          isValid3DCharacter(incoming()) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(characterId) &&
+          request.auth.uid == userId &&
+          isValid3DCharacter(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'appearance', 'clothing', 'personality',
+            'voiceDescription', 'consistencyPrompt', 'imagePrompt',
+            'styleMode', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(characterId) &&
+          request.auth.uid == userId;
+      }
+    }
+
+    // 2. Server-Protected Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(adminUid) &&
+        incoming().keys().hasAll(['userId', 'email', 'role', 'grantedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'role', 'grantedBy', 'createdAt']) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    // 3. Global App Configuration (Maintenance Mode, AI Tool Controls, Limits, Supported Models)
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && configId == 'global';
+      allow create, update: if isAdmin() &&
+        configId == 'global' &&
+        incoming().keys().hasAll([
+          'maintenanceMode', 'maintenanceMessage', 'appStatusLabel',
+          'dailyGenerationLimit', 'maxScenesPerRequest', 'defaultModel',
+          'allowFastModelFallback', 'supportedModels', 'disabledTools',
+          'video3DMaxDurationSec', 'video3DAllowedRatios', 'video3DProviderConnected',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'maintenanceMode', 'maintenanceMessage', 'appStatusLabel',
+          'dailyGenerationLimit', 'maxScenesPerRequest', 'defaultModel',
+          'allowFastModelFallback', 'supportedModels', 'disabledTools',
+          'video3DMaxDurationSec', 'video3DAllowedRatios', 'video3DProviderConnected',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isValidAppConfig(incoming()) &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+    }
+
+    // 4. Announcements (Active banners visible to signed-in users; CRUD strictly Admin-only)
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        incoming().keys().hasAll(['title', 'message', 'severity', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'message', 'severity', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().createdBy == request.auth.uid &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'severity', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // 5. Daily Aggregate Analytics (Read strictly Admin-only; signed-in telemetry strictly bounded +1 increments)
+    match /analytics_daily/{dateKey} {
+      allow get, list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidDateKey(dateKey) &&
+        incoming().keys().hasAll([
+          'dateKey', 'totalGenerations', 'failedGenerations',
+          'video3DRequests', 'video3DFailures', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'dateKey', 'totalGenerations', 'failedGenerations',
+          'video3DRequests', 'video3DFailures', 'toolCounts', 'updatedAt'
+        ]) &&
+        isValidDailyAnalytics(incoming(), dateKey) &&
+        incoming().totalGenerations <= 1 &&
+        incoming().failedGenerations <= 1 &&
+        incoming().video3DRequests <= 1 &&
+        incoming().video3DFailures <= 1 &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+        isValidDateKey(dateKey) &&
+        isValidDailyAnalytics(incoming(), dateKey) &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().totalGenerations >= existing().totalGenerations &&
+        incoming().totalGenerations <= existing().totalGenerations + 1 &&
+        incoming().failedGenerations >= existing().failedGenerations &&
+        incoming().failedGenerations <= existing().failedGenerations + 1 &&
+        incoming().video3DRequests >= existing().video3DRequests &&
+        incoming().video3DRequests <= existing().video3DRequests + 1 &&
+        incoming().video3DFailures >= existing().video3DFailures &&
+        incoming().video3DFailures <= existing().video3DFailures + 1 &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalGenerations', 'failedGenerations', 'video3DRequests',
+          'video3DFailures', 'toolCounts', 'updatedAt'
+        ]);
+    }
+
+    // 6. AI 3D Video Studio Jobs (Admin monitors all & cancels queued jobs; owners track their own requests)
+    match /video_3d_jobs/{jobId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow get: if isSignedIn() && isValidId(jobId) && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(jobId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status in ['queued', 'completed', 'failed'] &&
+        incoming().keys().hasAll([
+          'userId', 'workflowType', 'styleMode', 'aspectRatio', 'duration',
+          'modelUsed', 'status', 'executionMode', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'workflowType', 'styleMode', 'aspectRatio', 'duration',
+          'modelUsed', 'status', 'executionMode', 'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidVideo3DJob(incoming()) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(jobId) &&
+        isValidVideo3DJob(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().workflowType == existing().workflowType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          // Owner completes or records failure of their own queued job
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'queued' &&
+            incoming().status in ['completed', 'failed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'modelUsed', 'errorMessage', 'updatedAt'])
+          ) ||
+          // Authorized Admin cancels an eligible queued job
+          (
+            isAdmin() &&
+            existing().status == 'queued' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'errorMessage', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(jobId);
+    }
+
+    // 7. Immutable Admin Audit Logs (Strictly Admin-only read/create; no updates or deletes)
+    match /admin_audit_logs/{logId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        incoming().keys().hasAll(['adminUid', 'action', 'target', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['adminUid', 'action', 'target', 'details', 'createdAt']) &&
+        isValidAuditLog(incoming()) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+    }
+  }
+}
