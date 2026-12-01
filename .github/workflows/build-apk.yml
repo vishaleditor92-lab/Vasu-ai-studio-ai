@@ -24,7 +24,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: "platform-tools"
+
       - name: Accept Android SDK licenses
         shell: bash
         run: |
@@ -32,10 +33,27 @@ jobs:
             yes | sdkmanager --licenses >/dev/null || true
           fi
 
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: 9.3.1
+
+      - name: Configure Firebase google-services.json
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '^\s*{'; then
+                printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              else
+                printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+              fi
+            else
+              echo "::warning::app/google-services.json is missing. Add the GOOGLE_SERVICES_JSON repository secret so Firebase Auth and Firestore work in the built APK."
+            fi
+          fi
 
       - name: Prepare debug signing keystore
         shell: bash
@@ -55,18 +73,17 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+
       - name: Build Debug APK
         shell: bash
         run: |
-          gradle :app:assembleDebug --no-daemon --stacktrace --info --console=plain 2>&1 | tee build.log
-          exit ${PIPESTATUS[0]}
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          else
+            gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
 
-      - name: Upload Build Log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-build-log
-          path: build.log
       - name: Verify APK output
         shell: bash
         run: |
