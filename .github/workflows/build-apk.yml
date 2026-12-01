@@ -56,13 +56,17 @@ jobs:
             fi
           fi
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        shell: bash
+        run: |
+          gradle :app:assembleDebug --no-daemon --stacktrace --info --console=plain 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
 
-          echo "Checking project files..."
-          ls -la
-          find . -maxdepth 3 -name "build.gradle*"
-          find . -maxdepth 3 -name "settings.gradle*"
-
+      - name: Upload Build Log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-log
+          path: build.log
       - name: Verify APK output
         shell: bash
         run: |
