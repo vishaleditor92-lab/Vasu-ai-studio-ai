@@ -81,7 +81,7 @@ jobs:
                -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-
+            fi
       - name: Verify Firebase config and keystore SHA-1 alignment
         shell: bash
         run: |
