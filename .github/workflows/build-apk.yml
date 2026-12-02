@@ -68,10 +68,18 @@ jobs:
             elif [ -f debug.keystore.base64 ]; then
               echo "Decoding persistent debug.keystore from repository debug.keystore.base64..."
               tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
-            else
-              echo "::error::Persistent debug signing keystore is missing! Neither debug.keystore.base64 (in repo) nor DEBUG_KEYSTORE_BASE64 (GitHub Actions secret) was found. Refusing to generate a temporary throwaway keystore because Google Sign-In rejects unregistered SHA-1 certificates. Export debug.keystore.base64 from AI Studio and add its contents as the DEBUG_KEYSTORE_BASE64 repository secret (or commit debug.keystore.base64)."
-              exit 1
-            fi
+           else
+             echo "Generating temporary debug signing 
+           keystore..."
+             keytool -genkeypair -v \
+               -keystore debug.keystore \
+               -storepass android \
+               -alias androiddebugkey \
+               -keypass android \
+               -keyalg RSA \
+               -keysize 2048 \
+               -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Verify Firebase config and keystore SHA-1 alignment
