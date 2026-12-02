@@ -550,7 +550,8 @@ class GeminiStudioRepository {
 
             ErrorKind.APP_CHECK_OR_AUTH -> AiGenerationException(
                 userTitle = "Firebase AI Verification Failed",
-                userMessage = "Firebase AI Logic or App Check rejected this request (HTTP 403). Verify that Firebase AI Logic and App Check are active for your project and restart the app.",
+                userMessage = "Firebase AI Logic or App Check rejected this request (HTTP 403 / Permission Denied). " +
+                    "If you installed a Debug APK on a physical device, register the device's App Check debug token from Logcat under Firebase Console > App Check > Apps > Manage debug tokens, then restart the app.",
                 technicalDetail = rawDetail,
                 isRetryable = true,
                 canTryFastModel = false,

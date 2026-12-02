@@ -63,7 +63,8 @@ service cloud.firestore {
         'car_studio',
         'viral_ideas',
         'full_video_pack',
-        'ai_3d_video_studio'
+        'ai_3d_video_studio',
+        'ai_video_generator'
       ];
     }
 

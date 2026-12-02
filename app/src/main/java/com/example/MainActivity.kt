@@ -29,9 +29,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,12 +113,24 @@ private fun AppRoot(firebaseReady: Boolean) {
         return
     }
 
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
+    val authStateUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    var signedInOverride by remember(auth) { mutableStateOf(auth.currentUser) }
+    LaunchedEffect(authStateUser) {
+        signedInOverride = authStateUser
+    }
+    val user = authStateUser ?: signedInOverride
 
     if (user == null) {
         AiShortsMakerTheme(themeMode = "dark") {
-            AuthScreen(onAuthSuccess = { /* authStateFlow updates reactively */ })
+            AuthScreen(
+                onAuthSuccess = {
+                    val activeUser = auth.currentUser
+                    Log.i(TAG, "AuthScreen onAuthSuccess callback: uid=${activeUser?.uid ?: "pending"}")
+                    if (activeUser != null) {
+                        signedInOverride = activeUser
+                    }
+                }
+            )
         }
     } else {
         val context = LocalContext.current
@@ -195,7 +210,9 @@ private fun AppRoot(firebaseReady: Boolean) {
                     viewModel = studioViewModel,
                     adminViewModel = adminViewModel,
                     videoViewModel = videoGenerationViewModel,
-                    onSignedOut = { /* authStateFlow transitions back to AuthScreen */ }
+                    onSignedOut = {
+                        signedInOverride = null
+                    }
                 )
             }
         }

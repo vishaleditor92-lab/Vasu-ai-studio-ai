@@ -234,11 +234,16 @@ test("Saved projects: rejects cross-user access, extra id field, invalid toolTyp
     aliceProjects.doc("bad id!@#").set(validProjectPayload(ALICE_UID))
   );
 
-  // Valid AI 3D Video Studio project must succeed
+  // Valid AI 3D Video Studio and AI Video Generator projects must succeed for owner
   await assertSucceeds(
     aliceProjects
       .doc("proj_3d_valid")
       .set(validProjectPayload(ALICE_UID, { toolType: "ai_3d_video_studio" }))
+  );
+  await assertSucceeds(
+    aliceProjects
+      .doc("proj_video_gen_valid")
+      .set(validProjectPayload(ALICE_UID, { toolType: "ai_video_generator" }))
   );
 });
 

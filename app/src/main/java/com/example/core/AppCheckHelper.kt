@@ -50,7 +50,17 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
         return false
     }
 
+    val projectId = firebaseApp.options.projectId ?: "unknown"
+    val appId = firebaseApp.options.applicationId
+    val apkSha1 = getApkSigningFingerprint(appContext)?.sha1 ?: "unknown"
+    Log.i(
+        TAG,
+        "FirebaseApp ready: projectId=$projectId, appId=$appId, package=${appContext.packageName}, " +
+            "debugBuild=${BuildConfig.DEBUG}, apkSha1=$apkSha1"
+    )
+
     try {
+        val appCheck = FirebaseAppCheck.getInstance(firebaseApp)
         if (BuildConfig.DEBUG) {
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
 
@@ -64,15 +74,21 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
                 prefs.edit()
                     .putString(DEBUG_SECRET_KEY, debugToken)
                     .commit()
-                Log.d(TAG, "App Check debug secret configured successfully.")
+                Log.d(TAG, "App Check debug secret configured from launch Intent.")
             } else {
-                Log.w(TAG, "No debug token found in Intent extra.")
+                Log.w(
+                    TAG,
+                    "No $DEBUG_TOKEN_EXTRA Intent extra found (normal when launching a debug APK on a physical device). " +
+                        "Firebase App Check Debug provider will use/generate a local debug secret — register the UUID printed " +
+                        "by DebugAppCheckProvider in Logcat under Firebase Console > App Check > Apps > Manage debug tokens " +
+                        "for project $projectId if App Check enforcement is enabled."
+                )
             }
 
-            FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
+            appCheck.installAppCheckProviderFactory(
                 DebugAppCheckProviderFactory.getInstance()
             )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+            Log.i(TAG, "DebugAppCheckProviderFactory installed for project=$projectId.")
         } else {
             val resId = appContext.resources.getIdentifier(
                 RECAPTCHA_SITE_KEY_RES,
@@ -82,10 +98,10 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
             if (resId != 0) {
                 val siteKey = appContext.getString(resId)
                 if (siteKey.isNotBlank()) {
-                    FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
+                    appCheck.installAppCheckProviderFactory(
                         RecaptchaAppCheckProviderFactory.getInstance(siteKey)
                     )
-                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
+                    Log.i(TAG, "RecaptchaAppCheckProviderFactory installed for project=$projectId.")
                 } else {
                     Log.e(TAG, "recaptcha_site_key resource string is blank.")
                 }
@@ -93,6 +109,23 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
+
+        // Non-blocking diagnostic check so App Check attestation failures surface clearly in Logcat
+        // (never logs the token value itself).
+        appCheck.getAppCheckToken(false)
+            .addOnSuccessListener { result ->
+                val ttlSeconds = ((result.expireTimeMillis - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                Log.i(TAG, "App Check token exchange succeeded for project=$projectId (ttl=${ttlSeconds}s).")
+            }
+            .addOnFailureListener { e ->
+                Log.e(
+                    TAG,
+                    "App Check token exchange FAILED for project=$projectId (debugBuild=${BuildConfig.DEBUG}): ${e.message}. " +
+                        "If running a GitHub Actions Debug APK on a physical phone, add the device's DebugAppCheckProvider UUID " +
+                        "in Firebase Console > App Check > Apps > Manage debug tokens.",
+                    e
+                )
+            }
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
