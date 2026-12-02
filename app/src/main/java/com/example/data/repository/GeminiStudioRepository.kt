@@ -636,6 +636,7 @@ class GeminiStudioRepository {
             ToolType.CAR_STUDIO -> form.vehicleType
             ToolType.VIRAL_IDEAS -> form.niche
             ToolType.AI_3D_VIDEO_STUDIO -> form.style
+            ToolType.AI_VIDEO_GENERATOR -> form.format
         }
 
         val resolvedPlatform = when (form.toolType) {
@@ -869,7 +870,7 @@ class GeminiStudioRepository {
                 13. heading: "13. Sound Effect (SFX) Suggestions" — Exact SFX timeline (whoosh, riser, bass boom, camera click, heartbeat, etc.).
             """.trimIndent()
 
-            ToolType.AI_3D_VIDEO_STUDIO -> Video3DPromptBuilder.buildTextTo3DPrompt(
+            ToolType.AI_3D_VIDEO_STUDIO, ToolType.AI_VIDEO_GENERATOR -> Video3DPromptBuilder.buildTextTo3DPrompt(
                 Video3DFormState(
                     topic = userTopic,
                     styleMode = form.style,

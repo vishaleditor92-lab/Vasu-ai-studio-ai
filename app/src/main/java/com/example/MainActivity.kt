@@ -51,11 +51,13 @@ import com.example.core.configureAppCheck
 import com.example.data.repository.AdminRepository
 import com.example.data.repository.GeminiStudioRepository
 import com.example.data.repository.ProjectRepository
+import com.example.data.repository.VideoInteractionsRepository
 import com.example.ui.navigation.StudioApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.AiShortsMakerTheme
 import com.example.viewmodel.AdminViewModel
 import com.example.viewmodel.StudioViewModel
+import com.example.viewmodel.VideoGenerationViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -170,12 +172,29 @@ private fun AppRoot(firebaseReady: Boolean) {
                     }
                 }
             )
+            val videoGenerationViewModel: VideoGenerationViewModel = viewModel(
+                key = "video_gen_$uid",
+                factory = viewModelFactory {
+                    initializer {
+                        val app = checkNotNull(this[APPLICATION_KEY]) {
+                            "APPLICATION_KEY missing from CreationExtras"
+                        }
+                        val databaseId = app.getString(R.string.firestore_database_id)
+                        val firestore = FirebaseFirestore.getInstance(databaseId)
+                        VideoGenerationViewModel(
+                            videoRepository = VideoInteractionsRepository(app.applicationContext),
+                            adminRepository = AdminRepository(firestore)
+                        )
+                    }
+                }
+            )
             val userProfile by studioViewModel.userProfile.collectAsStateWithLifecycle()
 
             AiShortsMakerTheme(themeMode = userProfile.themeMode) {
                 StudioApp(
                     viewModel = studioViewModel,
                     adminViewModel = adminViewModel,
+                    videoViewModel = videoGenerationViewModel,
                     onSignedOut = { /* authStateFlow transitions back to AuthScreen */ }
                 )
             }

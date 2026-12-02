@@ -749,6 +749,6 @@ private fun ToolSpecificControls(
             )
         }
 
-        ToolType.AI_3D_VIDEO_STUDIO -> Unit
+        ToolType.AI_3D_VIDEO_STUDIO, ToolType.AI_VIDEO_GENERATOR -> Unit
     }
 }

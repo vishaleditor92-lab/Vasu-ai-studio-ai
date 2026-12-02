@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -90,6 +91,7 @@ fun toolIcon(toolType: ToolType): ImageVector = when (toolType) {
     ToolType.CAR_STUDIO -> Icons.Rounded.DirectionsCar
     ToolType.VIRAL_IDEAS -> Icons.Rounded.TrendingUp
     ToolType.AI_3D_VIDEO_STUDIO -> Icons.Rounded.ViewInAr
+    ToolType.AI_VIDEO_GENERATOR -> Icons.Rounded.AutoAwesomeMotion
 }
 
 fun toolAccentColor(toolType: ToolType): Color = when (toolType) {
@@ -105,6 +107,7 @@ fun toolAccentColor(toolType: ToolType): Color = when (toolType) {
     ToolType.CAR_STUDIO -> AccentCoral
     ToolType.VIRAL_IDEAS -> Color(0xFF38BDF8)
     ToolType.AI_3D_VIDEO_STUDIO -> Color(0xFF00E5FF)
+    ToolType.AI_VIDEO_GENERATOR -> Color(0xFFFF4081)
 }
 
 @Composable

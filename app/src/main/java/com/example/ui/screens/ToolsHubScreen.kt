@@ -92,7 +92,7 @@ fun ToolsHubScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "12 specialized Gemini AI workflows built for Shorts, Reels, 3D & YouTube.",
+                    text = "13 specialized Gemini AI workflows built for Shorts, Reels, Video Gen, 3D & YouTube.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -172,8 +172,75 @@ fun ToolsHubScreen(
             }
         }
 
-        // Featured Full Video Pack Banner when visible
+        // Featured Banners when visible
         if (selectedGroup == ToolGroup.ALL && searchQuery.isBlank()) {
+            item {
+                val videoGenTool = ToolType.AI_VIDEO_GENERATOR
+                val videoAccent = toolAccentColor(videoGenTool)
+                Card(
+                    onClick = { onOpenTool(videoGenTool) },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.horizontalGradient(listOf(videoAccent, NeonPurple, SubtleCyan))
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("featured_video_generator_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.linearGradient(listOf(videoAccent, NeonPurple))
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = toolIcon(videoGenTool),
+                                contentDescription = videoGenTool.title,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "AI Video Generator",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                StudioBadge(text = "TEXT & IMAGE", accentColor = videoAccent)
+                            }
+                            Text(
+                                text = "Generate real MP4 videos from text or animate photos in 16:9 & 9:16 with Gemini Omni 1.2 Flash.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "Open AI Video Generator",
+                            tint = videoAccent
+                        )
+                    }
+                }
+            }
             item {
                 val packTool = ToolType.FULL_VIDEO_PACK
                 Card(
@@ -311,7 +378,11 @@ fun ToolsHubScreen(
         }
 
         val gridTools = if (selectedGroup == ToolGroup.ALL && searchQuery.isBlank()) {
-            filteredTools.filter { it != ToolType.FULL_VIDEO_PACK && it != ToolType.AI_3D_VIDEO_STUDIO }
+            filteredTools.filter {
+                it != ToolType.AI_VIDEO_GENERATOR &&
+                    it != ToolType.FULL_VIDEO_PACK &&
+                    it != ToolType.AI_3D_VIDEO_STUDIO
+            }
         } else {
             filteredTools
         }

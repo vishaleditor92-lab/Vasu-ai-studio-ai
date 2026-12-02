@@ -131,6 +131,15 @@ enum class ToolType(
         group = ToolGroup.NICHE,
         defaultPlatform = "3D AI Video",
         topicHint = "e.g., Tiny robot discovering a glowing underwater crystal city"
+    ),
+    AI_VIDEO_GENERATOR(
+        id = "ai_video_generator",
+        title = "AI Video Generator",
+        shortTitle = "AI Video Gen",
+        subtitle = "Generate video from text & animate images in 16:9 or 9:16",
+        group = ToolGroup.NICHE,
+        defaultPlatform = "AI Video",
+        topicHint = "e.g., Cinematic golden hour drone shot flying over neon-lit futuristic Mumbai skyline"
     );
 
     companion object {

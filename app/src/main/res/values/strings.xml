@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Vasu AI Studio</string>
+    <string name="video_studio_title">AI Video Generator</string>
+    <string name="video_studio_subtitle">Gemini Omni 1.2 Flash • Interactions API</string>
+    <string name="video_mode_text_to_video">Text to Video</string>
+    <string name="video_mode_animate_image">Animate Image</string>
+    <string name="video_aspect_landscape">16:9 Landscape</string>
+    <string name="video_aspect_portrait">9:16 Portrait</string>
+    <string name="video_generate_cta">Generate Video</string>
+    <string name="video_animate_cta">Animate Image to Video</string>
+    <string name="video_save_gallery">Save to Gallery</string>
+    <string name="video_share_mp4">Share Video</string>
+    <string name="video_error_missing_key">Add your GEMINI_API_KEY in the Secrets panel in AI Studio and rebuild to generate videos with Gemini Omni 1.2 Flash.</string>
 </resources>

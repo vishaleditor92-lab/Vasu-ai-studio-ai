@@ -75,6 +75,7 @@ import com.example.core.findActivity
 import com.example.core.signOutUser
 import com.example.data.model.DataUiState
 import com.example.data.model.ToolType
+import com.example.data.model.VideoGenMode
 import com.example.data.repository.MODEL_GEMINI_FLASH_LITE
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.HomeScreen
@@ -84,9 +85,11 @@ import com.example.ui.screens.ProjectsScreen
 import com.example.ui.screens.ToolWorkspaceScreen
 import com.example.ui.screens.ToolsHubScreen
 import com.example.ui.screens.Video3DStudioScreen
+import com.example.ui.screens.VideoGeneratorScreen
 import com.example.ui.theme.AccentAmber
 import com.example.viewmodel.AdminViewModel
 import com.example.viewmodel.StudioViewModel
+import com.example.viewmodel.VideoGenerationViewModel
 
 const val ROUTE_HOME = "home"
 const val ROUTE_TOOLS = "tools"
@@ -94,6 +97,7 @@ const val ROUTE_PROJECTS = "projects"
 const val ROUTE_PROFILE = "profile"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_3D_STUDIO = "ai_3d_video_studio"
+const val ROUTE_VIDEO_GENERATOR = "ai_video_generator"
 const val ROUTE_PROJECT_DETAIL = "project_detail/{projectId}"
 const val ROUTE_ADMIN = "admin_panel"
 
@@ -115,6 +119,7 @@ private val TopLevelDestinations = listOf(
 fun StudioApp(
     viewModel: StudioViewModel,
     adminViewModel: AdminViewModel,
+    videoViewModel: VideoGenerationViewModel,
     onSignedOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -179,6 +184,15 @@ fun StudioApp(
         }
     }
 
+    LaunchedEffect(videoViewModel) {
+        videoViewModel.toastMessages.collect { message ->
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
     val copyToClipboard: (String, String) -> Unit = { text, toastMessage ->
         runCatching {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -206,13 +220,24 @@ fun StudioApp(
         }
     }
 
+    val openVideoGenerator: (VideoGenMode, String) -> Unit = { mode, prompt ->
+        videoViewModel.openStudio(mode = mode, prefillPrompt = prompt)
+        navController.navigate(ROUTE_VIDEO_GENERATOR)
+    }
+
     val openToolWorkspace: (ToolType, String, String?) -> Unit = { toolType, topic, category ->
-        if (toolType == ToolType.AI_3D_VIDEO_STUDIO) {
-            viewModel.open3DStudio(prefillTopic = topic, prefillStyle = category)
-            navController.navigate(ROUTE_3D_STUDIO)
-        } else {
-            viewModel.openTool(toolType, topic, category)
-            navController.navigate(ROUTE_WORKSPACE)
+        when (toolType) {
+            ToolType.AI_3D_VIDEO_STUDIO -> {
+                viewModel.open3DStudio(prefillTopic = topic, prefillStyle = category)
+                navController.navigate(ROUTE_3D_STUDIO)
+            }
+            ToolType.AI_VIDEO_GENERATOR -> {
+                openVideoGenerator(VideoGenMode.TEXT_TO_VIDEO, topic)
+            }
+            else -> {
+                viewModel.openTool(toolType, topic, category)
+                navController.navigate(ROUTE_WORKSPACE)
+            }
         }
     }
 
@@ -325,6 +350,7 @@ fun StudioApp(
                                 onOpenAdminPanel = { navController.navigate(ROUTE_ADMIN) },
                                 isWideScreen = isWideScreen,
                                 onOpenTool = openToolWorkspace,
+                                onOpenVideoGenerator = { mode -> openVideoGenerator(mode, "") },
                                 onNavigateToTools = { navigateTopLevel(ROUTE_TOOLS) },
                                 onNavigateToProjects = { navigateTopLevel(ROUTE_PROJECTS) },
                                 onNavigateToProfile = { navigateTopLevel(ROUTE_PROFILE) },
@@ -452,6 +478,33 @@ fun StudioApp(
                                 onSaveProject = viewModel::saveCurrent3DProject,
                                 onFormatExportPlan = viewModel::formatExportable3DScenePlan,
                                 onCopyText = copyToClipboard,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_VIDEO_GENERATOR) {
+                            val videoForm by videoViewModel.formState.collectAsStateWithLifecycle()
+                            val videoUiState by videoViewModel.uiState.collectAsStateWithLifecycle()
+                            val recentClips by videoViewModel.recentCachedFiles.collectAsStateWithLifecycle()
+                            VideoGeneratorScreen(
+                                formState = videoForm,
+                                uiState = videoUiState,
+                                recentCachedFiles = recentClips,
+                                onSelectMode = videoViewModel::setMode,
+                                onSelectAspectRatio = videoViewModel::setAspectRatio,
+                                onUpdateForm = videoViewModel::updateForm,
+                                onGenerate = { bitmap ->
+                                    videoViewModel.generateVideo(
+                                        referenceBitmap = bitmap,
+                                        userProfile = userProfile,
+                                        appConfig = appConfig,
+                                        isAuthorizedAdmin = isAuthorizedAdmin
+                                    )
+                                },
+                                onCancelGeneration = videoViewModel::cancelGeneration,
+                                onSaveToGallery = videoViewModel::saveCurrentVideoToGallery,
+                                onOpenCachedVideo = videoViewModel::openCachedVideo,
+                                onToast = videoViewModel::emitToast,
                                 onBack = { navController.popBackStack() }
                             )
                         }

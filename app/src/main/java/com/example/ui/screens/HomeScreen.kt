@@ -25,8 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -60,6 +62,7 @@ import com.example.data.model.SavedProject
 import com.example.data.model.ToolType
 import com.example.data.model.TrendingIdea
 import com.example.data.model.UserProfile
+import com.example.data.model.VideoGenMode
 import com.example.ui.components.QuickToolCard
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioEmptyState
@@ -83,6 +86,7 @@ fun HomeScreen(
     onOpenAdminPanel: () -> Unit = {},
     isWideScreen: Boolean,
     onOpenTool: (ToolType, String, String?) -> Unit,
+    onOpenVideoGenerator: (VideoGenMode) -> Unit = { onOpenTool(ToolType.AI_VIDEO_GENERATOR, "", null) },
     onNavigateToTools: () -> Unit,
     onNavigateToProjects: () -> Unit,
     onNavigateToProfile: () -> Unit,
@@ -90,14 +94,14 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val quickTools = listOf(
+        ToolType.AI_VIDEO_GENERATOR,
         ToolType.AI_3D_VIDEO_STUDIO,
         ToolType.STORY,
         ToolType.VOICE_SCRIPT,
         ToolType.VIDEO_PROMPT,
         ToolType.IMAGE_PROMPT,
         ToolType.YOUTUBE_SEO,
-        ToolType.GAMING_STUDIO,
-        ToolType.CAR_STUDIO
+        ToolType.GAMING_STUDIO
     )
     val columns = if (isWideScreen) 3 else 2
     val projectCount = (projectsState as? DataUiState.Success)?.data?.size ?: 0
@@ -302,12 +306,20 @@ fun HomeScreen(
             )
         }
 
+        // 2b. AI Video Generation Spotlight Card (Text to Video + Animate Image)
+        item {
+            AiVideoGeneratorSpotlightCard(
+                onTextToVideo = { onOpenVideoGenerator(VideoGenMode.TEXT_TO_VIDEO) },
+                onAnimateImage = { onOpenVideoGenerator(VideoGenMode.IMAGE_TO_VIDEO) }
+            )
+        }
+
         // 3. Quick Tools Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StudioSectionHeader(
                     title = "Quick AI Tools",
-                    actionLabel = "All 12 Tools",
+                    actionLabel = "All 13 Tools",
                     onActionClick = onNavigateToTools
                 )
                 val rows = quickTools.chunked(columns)
@@ -541,6 +553,125 @@ private fun HeroContentGeneratorCard(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiVideoGeneratorSpotlightCard(
+    onTextToVideo: () -> Unit,
+    onAnimateImage: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.horizontalGradient(listOf(Color(0xFFFF4081), NeonPurple, SubtleCyan))
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_video_generator_spotlight_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFFF4081), NeonPurple))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesomeMotion,
+                        contentDescription = "AI Video Generator",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "AI Video Generator",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Gemini Omni 1.2 Flash • 16:9 & 9:16 MP4",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SubtleCyan
+                    )
+                }
+                StudioBadge(text = "NEW", accentColor = Color(0xFFFF4081))
+            }
+
+            Text(
+                text = "Generate real AI videos from text prompts or upload a photo to animate it with cinematic motion.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onTextToVideo,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonPurple,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("home_text_to_video_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Generate video from text",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Text to Video",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+
+                Button(
+                    onClick = onAnimateImage,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ElectricBlue,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("home_animate_image_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Movie,
+                        contentDescription = "Animate image into video",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Animate Image",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
             }
         }
