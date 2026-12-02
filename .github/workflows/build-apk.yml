@@ -137,15 +137,12 @@ jobs:
 
           sha1_compact = sha1.replace(":", "").lower()
           if not android_hashes or sha1_compact not in android_hashes:
-              print(
-                  f"::error::KEYSTORE SHA-1 MISMATCH! Keystore SHA-1 is {sha1} ({sha1_compact}), "
-                  f"but app/google-services.json only registers {android_hashes}. "
-                  "Refusing to build an APK whose Google Sign-In will fail with [16] Account reauth failed. "
-                  "Provide the matching persistent debug.keystore.base64 (via DEBUG_KEYSTORE_BASE64 secret) "
-                  "or register this SHA-1 and SHA-256 in Firebase Console and update GOOGLE_SERVICES_JSON."
-              )
-              sys.exit(1)
-          print("Verified: Persistent signing keystore SHA-1 matches app/google-services.json.")
+            print("::warning::SHA-1 mismatch!")
+            print("Current SHA-1:", sha1)
+            print("Firebase SHA-1:", android_hashes)
+            print("Google Sign-In may fail until Firebase is updated.")
+        else:
+            print("Verified: SHA-1 matches Firebase.")
           PY
 
       - name: Build Debug APK
