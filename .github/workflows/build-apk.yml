@@ -143,7 +143,7 @@ jobs:
             print("Google Sign-In may fail until Firebase is updated.")
         else:
             print("Verified: SHA-1 matches Firebase.")
-          PY
+          if:
 
       - name: Build Debug APK
         shell: bash
