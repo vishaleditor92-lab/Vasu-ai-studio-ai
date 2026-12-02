@@ -56,29 +56,21 @@ jobs:
             fi
           fi
 
-      - name: Prepare debug signing keystore
+      - name: Prepare persistent debug signing keystore
         shell: bash
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-              echo "Decoding debug.keystore from DEBUG_KEYSTORE_BASE64 secret..."
+              echo "Decoding persistent debug.keystore from DEBUG_KEYSTORE_BASE64 secret..."
               printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore
             elif [ -f debug.keystore.base64 ]; then
-              echo "Decoding debug.keystore from repository debug.keystore.base64..."
+              echo "Decoding persistent debug.keystore from repository debug.keystore.base64..."
               tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
             else
-              echo "::warning::Neither debug.keystore.base64 nor DEBUG_KEYSTORE_BASE64 secret was found. Generating a temporary keystore — Google Sign-In will fail on device unless you register its SHA-1/SHA-256 in Firebase Console or add debug.keystore.base64 / DEBUG_KEYSTORE_BASE64."
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+              echo "::error::Persistent debug signing keystore is missing! Neither debug.keystore.base64 (in repo) nor DEBUG_KEYSTORE_BASE64 (GitHub Actions secret) was found. Refusing to generate a temporary throwaway keystore because Google Sign-In rejects unregistered SHA-1 certificates. Export debug.keystore.base64 from AI Studio and add its contents as the DEBUG_KEYSTORE_BASE64 repository secret (or commit debug.keystore.base64)."
+              exit 1
             fi
           fi
 
@@ -114,7 +106,8 @@ jobs:
           ]
 
           if not web_clients:
-              print("::warning::app/google-services.json has no Web OAuth client (client_type 3). default_web_client_id will be missing and Google Sign-In will fail.")
+              print("::error::app/google-services.json has no Web OAuth client (client_type 3). default_web_client_id will be missing and Google Sign-In will fail.")
+              sys.exit(1)
 
           out = subprocess.check_output(
               ["keytool", "-list", "-v", "-keystore", "debug.keystore", "-storepass", "android", "-alias", "androiddebugkey"],
@@ -135,20 +128,16 @@ jobs:
           print(f"Signing SHA-256:     {sha256}")
 
           sha1_compact = sha1.replace(":", "").lower()
-          if android_hashes and sha1_compact not in android_hashes:
+          if not android_hashes or sha1_compact not in android_hashes:
               print(
-                  f"::warning::KEYSTORE SHA-1 MISMATCH! APK is signed with {sha1} ({sha1_compact}), "
+                  f"::error::KEYSTORE SHA-1 MISMATCH! Keystore SHA-1 is {sha1} ({sha1_compact}), "
                   f"but app/google-services.json only registers {android_hashes}. "
-                  "Google Sign-In will fail on device until you commit debug.keystore.base64 (or set DEBUG_KEYSTORE_BASE64) "
-                  "or add this SHA-1 & SHA-256 in Firebase Console and re-download google-services.json."
+                  "Refusing to build an APK whose Google Sign-In will fail with [16] Account reauth failed. "
+                  "Provide the matching persistent debug.keystore.base64 (via DEBUG_KEYSTORE_BASE64 secret) "
+                  "or register this SHA-1 and SHA-256 in Firebase Console and update GOOGLE_SERVICES_JSON."
               )
-          elif not android_hashes:
-              print(
-                  f"::warning::app/google-services.json contains no Android SHA-1 certificate_hash entries. "
-                  f"Add SHA-1 ({sha1}) and SHA-256 ({sha256}) to Firebase Console > Project Settings > Your apps and update GOOGLE_SERVICES_JSON."
-              )
-          else:
-              print("Verified: Signing keystore SHA-1 matches app/google-services.json.")
+              sys.exit(1)
+          print("Verified: Persistent signing keystore SHA-1 matches app/google-services.json.")
           PY
 
       - name: Build Debug APK
