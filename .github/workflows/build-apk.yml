@@ -135,16 +135,16 @@ jobs:
           print(f"Signing SHA-1:       {sha1}")
           print(f"Signing SHA-256:     {sha256}")
 
-          sha1_compact = sha1.replace(":", "").lower()
-          if not android_hashes or sha1_compact not in android_hashes:
-            print("::warning::SHA-1 mismatch!")
-            print("Current SHA-1:", sha1)
-            print("Firebase SHA-1:", android_hashes)
-            print("Google Sign-In may fail until Firebase is updated.")
-        else:
-            print("Verified: SHA-1 matches Firebase.")
-          if:
+                    sha1_compact = sha1.replace(":", "").lower()
 
+          if not android_hashes or sha1_compact not in android_hashes:
+              print("::warning::SHA-1 mismatch!")
+              print("Current SHA-1:", sha1)
+              print("Firebase SHA-1:", android_hashes)
+              print("Google Sign-In may fail until Firebase is updated.")
+          else:
+              print("Verified: SHA-1 matches Firebase.")
+          PY
       - name: Build Debug APK
         shell: bash
         run: |
