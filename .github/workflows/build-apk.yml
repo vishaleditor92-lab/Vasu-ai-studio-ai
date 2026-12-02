@@ -51,7 +51,8 @@ jobs:
                 printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
               fi
             else
-              echo "::warning::app/google-services.json is missing. Add the GOOGLE_SERVICES_JSON repository secret so Firebase Auth and Firestore work in the built APK."
+              echo "::error::app/google-services.json is missing and GOOGLE_SERVICES_JSON secret is not set. Add app/google-services.json to the repository or configure the GOOGLE_SERVICES_JSON GitHub Actions secret before building."
+              exit 1
             fi
           fi
 

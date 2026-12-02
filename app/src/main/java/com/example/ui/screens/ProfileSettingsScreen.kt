@@ -453,7 +453,7 @@ fun ProfileSettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Rounded.Info,
                         title = "App Information",
-                        subtitle = "AI Shorts Maker – AI Creator Studio • v${BuildConfig.VERSION_NAME}",
+                        subtitle = "Vasu AI Studio • v${BuildConfig.VERSION_NAME}",
                         onClick = { showAppInfoDialog = true },
                         testTag = "app_info_row"
                     )
@@ -504,7 +504,7 @@ fun ProfileSettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { showAppInfoDialog = false },
-            title = { Text("AI Shorts Maker – AI Creator Studio") },
+            title = { Text("Vasu AI Studio") },
             text = {
                 Text(
                     "Tagline: Create Smarter. Create Faster.\n\n" +

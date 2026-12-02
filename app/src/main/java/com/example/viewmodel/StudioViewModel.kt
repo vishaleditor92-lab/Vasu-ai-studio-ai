@@ -50,14 +50,17 @@ class StudioViewModel(
     private val currentUserId: String
 ) : ViewModel() {
 
+    private fun currentAuthUser() = runCatching { Firebase.auth.currentUser }.getOrNull()
+
     val userProfile: StateFlow<UserProfile> = projectRepository.observeUserProfile(currentUserId)
         .map { profile ->
+            val authUser = currentAuthUser()
             profile ?: UserProfile(
                 id = currentUserId,
                 userId = currentUserId,
-                displayName = Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Creator",
-                email = Firebase.auth.currentUser?.email,
-                photoUrl = Firebase.auth.currentUser?.photoUrl?.toString()
+                displayName = authUser?.displayName?.takeIf { it.isNotBlank() } ?: "Creator",
+                email = authUser?.email,
+                photoUrl = authUser?.photoUrl?.toString()
             )
         }
         .catch { error ->
@@ -66,26 +69,29 @@ class StudioViewModel(
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             Log.w(TAG, "Error observing user profile", firestoreError ?: error)
+            val authUser = currentAuthUser()
             emit(
                 UserProfile(
                     id = currentUserId,
                     userId = currentUserId,
-                    displayName = Firebase.auth.currentUser?.displayName ?: "Creator",
-                    email = Firebase.auth.currentUser?.email,
-                    photoUrl = Firebase.auth.currentUser?.photoUrl?.toString()
+                    displayName = authUser?.displayName ?: "Creator",
+                    email = authUser?.email,
+                    photoUrl = authUser?.photoUrl?.toString()
                 )
             )
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = UserProfile(
-                id = currentUserId,
-                userId = currentUserId,
-                displayName = Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Creator",
-                email = Firebase.auth.currentUser?.email,
-                photoUrl = Firebase.auth.currentUser?.photoUrl?.toString()
-            )
+            initialValue = currentAuthUser().let { authUser ->
+                UserProfile(
+                    id = currentUserId,
+                    userId = currentUserId,
+                    displayName = authUser?.displayName?.takeIf { it.isNotBlank() } ?: "Creator",
+                    email = authUser?.email,
+                    photoUrl = authUser?.photoUrl?.toString()
+                )
+            }
         )
 
     val projectsState: StateFlow<DataUiState<List<SavedProject>>> =
@@ -175,7 +181,7 @@ class StudioViewModel(
     private var adminVerifyJob: Job? = null
 
     init {
-        Firebase.auth.currentUser?.let { user ->
+        currentAuthUser()?.let { user ->
             viewModelScope.launch {
                 projectRepository.ensureUserProfile(user)
                 adminRepository.pingUserActive()

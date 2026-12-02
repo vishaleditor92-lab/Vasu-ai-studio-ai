@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -70,6 +70,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.core.createCredentialManagerSafely
+import com.example.core.findActivity
 import com.example.core.signOutUser
 import com.example.data.model.DataUiState
 import com.example.data.model.ToolType
@@ -118,7 +120,7 @@ fun StudioApp(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { createCredentialManagerSafely(context) }
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -178,9 +180,14 @@ fun StudioApp(
     }
 
     val copyToClipboard: (String, String) -> Unit = { text, toastMessage ->
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("AI Shorts Maker", text))
-        viewModel.emitToast(toastMessage)
+        runCatching {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Vasu AI Studio", text))
+        }.onSuccess {
+            viewModel.emitToast(toastMessage)
+        }.onFailure {
+            viewModel.emitToast("Could not copy text to clipboard.")
+        }
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -188,12 +195,14 @@ fun StudioApp(
     val showTopLevelNav = currentRoute in setOf(ROUTE_HOME, ROUTE_TOOLS, ROUTE_PROJECTS, ROUTE_PROFILE)
 
     val navigateTopLevel: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+        runCatching {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
             }
-            launchSingleTop = true
-            restoreState = true
         }
     }
 
@@ -320,7 +329,9 @@ fun StudioApp(
                                 onNavigateToProjects = { navigateTopLevel(ROUTE_PROJECTS) },
                                 onNavigateToProfile = { navigateTopLevel(ROUTE_PROFILE) },
                                 onOpenProject = { projectId ->
-                                    navController.navigate("project_detail/$projectId")
+                                    if (projectId.isNotBlank()) {
+                                        navController.navigate("project_detail/${Uri.encode(projectId)}")
+                                    }
                                 }
                             )
                         }
@@ -337,7 +348,9 @@ fun StudioApp(
                             ProjectsScreen(
                                 projectsState = projectsState,
                                 onOpenProject = { projectId ->
-                                    navController.navigate("project_detail/$projectId")
+                                    if (projectId.isNotBlank()) {
+                                        navController.navigate("project_detail/${Uri.encode(projectId)}")
+                                    }
                                 },
                                 onDeleteProject = { projectId ->
                                     viewModel.deleteProject(projectId)
@@ -376,12 +389,21 @@ fun StudioApp(
                                 isWideScreen = isWideScreen,
                                 onBack = { navController.popBackStack() },
                                 onShareReport = { reportText ->
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "AI Shorts Maker Admin Report")
-                                        putExtra(Intent.EXTRA_TEXT, reportText)
+                                    runCatching {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Vasu AI Studio Admin Report")
+                                            putExtra(Intent.EXTRA_TEXT, reportText)
+                                        }
+                                        val chooser = Intent.createChooser(shareIntent, "Export Admin Report").apply {
+                                            if (context.findActivity() == null) {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        }
+                                        context.startActivity(chooser)
+                                    }.onFailure {
+                                        viewModel.emitToast("No app available to export report.")
                                     }
-                                    context.startActivity(Intent.createChooser(shareIntent, "Export Admin Report"))
                                 },
                                 onToast = viewModel::emitToast
                             )

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "AI Shorts Maker"
+rootProject.name = "Vasu AI Studio"
 
 include(":app")

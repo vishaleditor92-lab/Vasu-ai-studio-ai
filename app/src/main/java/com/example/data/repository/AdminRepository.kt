@@ -161,10 +161,14 @@ class AdminRepository(
                 .snapshots()
                 .map { snapshot ->
                     if (snapshot.exists()) {
-                        snapshot.toObject(
-                            AppConfig::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        ) ?: AppConfig()
+                        runCatching {
+                            snapshot.toObject(
+                                AppConfig::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Malformed app_config/global document; using defaults", it)
+                        }.getOrNull() ?: AppConfig()
                     } else {
                         AppConfig()
                     }
@@ -237,10 +241,16 @@ class AdminRepository(
             db.collection("announcements")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        Announcement::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Announcement::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Skipping malformed announcement doc ${doc.id}", it)
+                        }.getOrNull()
+                    }
                         .let { list -> if (activeOnly) list.filter { it.active } else list }
                         .sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
@@ -356,10 +366,16 @@ class AdminRepository(
             db.collection("users")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        UserProfile::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.lastActiveAt?.seconds ?: it.createdAt?.seconds ?: 0L }
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                UserProfile::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Skipping malformed user doc ${doc.id}", it)
+                        }.getOrNull()
+                    }.sortedByDescending { it.lastActiveAt?.seconds ?: it.createdAt?.seconds ?: 0L }
                 }
                 .catch { error ->
                     val firestoreError = unwrapFirestoreError(error)
@@ -556,10 +572,16 @@ class AdminRepository(
             db.collection("video_3d_jobs")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        Video3DJob::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Video3DJob::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Skipping malformed 3D job doc ${doc.id}", it)
+                        }.getOrNull()
+                    }.sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
                 .catch { error ->
                     val firestoreError = unwrapFirestoreError(error)
@@ -662,10 +684,16 @@ class AdminRepository(
             db.collection("admin_audit_logs")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        AdminAuditLog::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                AdminAuditLog::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Skipping malformed audit log doc ${doc.id}", it)
+                        }.getOrNull()
+                    }.sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
                 .catch { error ->
                     val firestoreError = unwrapFirestoreError(error)

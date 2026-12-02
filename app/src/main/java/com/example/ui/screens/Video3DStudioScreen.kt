@@ -100,6 +100,8 @@ import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.SubtleCyan
+import com.example.core.findActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -158,13 +160,22 @@ fun Video3DStudioScreen(
     }
 
     val exportScenePlan: (GeneratedOutput) -> Unit = { output ->
-        val formattedPlan = onFormatExportPlan(output)
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "AI 3D Video Studio — ${output.title}")
-            putExtra(Intent.EXTRA_TEXT, formattedPlan)
+        runCatching {
+            val formattedPlan = onFormatExportPlan(output)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "AI 3D Video Studio — ${output.title}")
+                putExtra(Intent.EXTRA_TEXT, formattedPlan)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Export 3D Scene Plan").apply {
+                if (context.findActivity() == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(chooser)
+        }.onFailure {
+            onCopyText(onFormatExportPlan(output), "Share unavailable — copied 3D scene plan instead")
         }
-        context.startActivity(Intent.createChooser(sendIntent, "Export 3D Scene Plan"))
     }
 
     val savedCharacters = (savedCharactersState as? DataUiState.Success)?.data.orEmpty()
@@ -278,9 +289,11 @@ fun Video3DStudioScreen(
                                 isDecodingImage = isDecodingImage,
                                 isGenerating = generationState is GenerationUiState.Loading,
                                 onPickImage = {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
+                                    runCatching {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
                                 },
                                 onClearImage = {
                                     onUpdateForm { it.copy(selectedImageUri = null) }
@@ -1097,11 +1110,30 @@ private fun decodeUriToBitmap(context: Context, uri: Uri): Bitmap? {
                 }
             }
         } else {
+            val boundsOptions = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
+                BitmapFactory.decodeStream(stream, null, boundsOptions)
+            }
+            val rawMaxEdge = maxOf(boundsOptions.outWidth, boundsOptions.outHeight)
+            var sampleSize = 1
+            if (rawMaxEdge > 1280) {
+                while (rawMaxEdge / (sampleSize * 2) >= 1280) {
+                    sampleSize *= 2
+                }
+            }
+            val decodeOptions = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOptions)
             }
         }
-    } catch (_: Exception) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
         null
     }
 }

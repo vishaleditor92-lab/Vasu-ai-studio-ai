@@ -1,5 +1,5 @@
 {
-  "name": "AI Shorts Maker",
+  "name": "Vasu AI Studio",
   "description": "AI Creator Studio for YouTube Shorts, Instagram Reels, stories, voice scripts, cinematic video prompts, thumbnails, and one-click full video packs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

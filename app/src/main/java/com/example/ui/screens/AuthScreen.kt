@@ -48,10 +48,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.core.GoogleSignInButton
 import com.example.core.attemptAutoSignIn
+import com.example.core.createCredentialManagerSafely
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.SubtleCyan
@@ -63,7 +63,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { createCredentialManagerSafely(context) }
     var authError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -130,8 +130,8 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_studio_mark_1796028523281),
-                        contentDescription = "AI Shorts Maker logo",
+                        painter = painterResource(id = R.drawable.ic_vasu_ai_studio_icon_1796182857561),
+                        contentDescription = "Vasu AI Studio logo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(58.dp)
@@ -139,7 +139,7 @@ fun AuthScreen(
                     )
                     Column {
                         Text(
-                            text = "AI Shorts Maker",
+                            text = "Vasu AI Studio",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )

@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.util.Log
 import com.example.R
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
@@ -49,10 +50,14 @@ class ProjectRepository(
                 .snapshots()
                 .map { snapshot ->
                     if (snapshot.exists()) {
-                        snapshot.toObject(
-                            UserProfile::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
+                        runCatching {
+                            snapshot.toObject(
+                                UserProfile::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w("ProjectRepository", "Skipping malformed user profile doc ${snapshot.id}", it)
+                        }.getOrNull()
                     } else {
                         null
                     }
@@ -78,10 +83,16 @@ class ProjectRepository(
             db.collection("users").document(userId).collection("projects")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        SavedProject::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                SavedProject::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w("ProjectRepository", "Skipping malformed project doc ${doc.id}", it)
+                        }.getOrNull()
+                    }.sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
@@ -287,10 +298,16 @@ class ProjectRepository(
             db.collection("users").document(userId).collection("characters")
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.toObjects(
-                        Saved3DCharacter::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Saved3DCharacter::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.onFailure {
+                            Log.w("ProjectRepository", "Skipping malformed 3D character doc ${doc.id}", it)
+                        }.getOrNull()
+                    }.sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }

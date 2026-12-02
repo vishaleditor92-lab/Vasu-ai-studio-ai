@@ -122,8 +122,8 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_studio_mark_1796028523281),
-                            contentDescription = "AI Shorts Maker Logo",
+                            painter = painterResource(id = R.drawable.ic_vasu_ai_studio_icon_1796182857561),
+                            contentDescription = "Vasu AI Studio Logo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(44.dp)
@@ -131,7 +131,7 @@ fun HomeScreen(
                         )
                         Column {
                             Text(
-                                text = "AI Shorts Maker",
+                                text = "Vasu AI Studio",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
